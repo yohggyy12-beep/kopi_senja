@@ -1,0 +1,165 @@
+@startuml
+title Class Diagram - Sistem Informasi Kedai Kopi Senja
+left to right direction
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName Arial
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #64748B
+  HeaderBackgroundColor #E2E8F0
+}
+
+package "Model" {
+  class User {
+    +id: bigint
+    +nama: string
+    +nama_pengguna: string?
+    +nomor_telepon: string?
+    +email: string?
+    -kata_sandi: string
+    +peran: enum
+    +wajib_ganti_kata_sandi: boolean
+    --
+    +getAuthPassword()
+    +isManager(): bool
+    +isKasir(): bool
+    +isPelanggan(): bool
+    +pesananDibuat(): HasMany
+    +pembelianStokDicatat(): HasMany
+  }
+
+  class Menu {
+    +id: bigint
+    +nama: string
+    +kategori: string?
+    +harga_jual: decimal(14,2)
+    +status_aktif: boolean
+    +resep_lengkap: boolean
+    --
+    +detailResep(): HasMany
+    +bahanBakus(): BelongsToMany
+    +detailPesanan(): HasMany
+    +hasResepLengkap(): bool
+    +isBisaDipesan(): bool
+  }
+
+  class BahanBaku {
+    +id: bigint
+    +nama: string
+    +nama_normalisasi: string
+    +kode_pemasok: string?
+    +satuan_dasar: enum(g, ml, pcs)
+    +jumlah_stok: decimal(14,3)
+    +stok_minimum: decimal(14,3)
+    +harga_per_satuan_dasar: decimal(14,4)?
+    +tanggal_pembaruan_harga_pemasok: date?
+    --
+    {static} +nama_normalisasi(nama): string
+    +detailResep(): HasMany
+    +pembelianStok(): HasMany
+    +detailBahanPesanan(): HasMany
+    +isStokRendah(): bool
+  }
+
+  class DetailResep {
+    +id: bigint
+    +menu_id: bigint
+    +bahan_baku_id: bigint
+    +jumlah_per_porsi: decimal(12,3)
+    --
+    +menu(): BelongsTo
+    +bahanBaku(): BelongsTo
+  }
+
+  class Pesanan {
+    +id: bigint
+    +nomor_pesanan: string
+    +dibuat_oleh_pengguna_id: bigint
+    +nomor_meja: tinyint?
+    +metode_pembayaran: enum(tunai, qris)
+    +status: enum
+    +subtotal: decimal(14,2)
+    +biaya_layanan: decimal(14,2)
+    +jumlah_pajak: decimal(14,2)
+    +total_harga: decimal(14,2)
+    --
+    +dibuatOleh(): BelongsTo
+    +dibuatOlehPengguna(): BelongsTo
+    +detailPesanan(): HasMany
+  }
+
+  class DetailPesanan {
+    +id: bigint
+    +pesanan_id: bigint
+    +menu_id: bigint
+    +nama_menu_saat_pemesanan: string
+    +jumlah: unsigned int
+    +harga_satuan_saat_pemesanan: decimal(14,2)
+    +subtotal: decimal(14,2)
+    --
+    +pesanan(): BelongsTo
+    +menu(): BelongsTo
+    +detailBahanPesanan(): HasMany
+  }
+
+  class DetailBahanPesanan {
+    +id: bigint
+    +detail_pesanan_id: bigint
+    +bahan_baku_id: bigint
+    +jumlah_digunakan: decimal(14,3)
+    --
+    +detailPesanan(): BelongsTo
+    +bahanBaku(): BelongsTo
+  }
+
+  class PembelianStok {
+    +id: bigint
+    +bahan_baku_id: bigint
+    +dicatat_oleh_pengguna_id: bigint
+    +jumlah: decimal(14,3)
+    +tanggal_pembelian: date
+    --
+    +bahan_baku(): BelongsTo
+    +dicatat_oleh_pengguna(): BelongsTo
+  }
+}
+
+package "Service" {
+  class PesananService <<service>> {
+    +buatPesanan(data: array, kasir: User): Pesanan
+    +ubahStatus(pesanan: Pesanan, statusBaru: string): Pesanan
+    +batalkanPesanan(pesanan: Pesanan): Pesanan
+  }
+  class SupplierHargaService <<service>> {
+    +perbaruiHarga(): array
+    -daftarHargaTersimpan(): array
+    -gunakanHargaTersimpan(pesan: string): array
+  }
+}
+
+User "1" -- "N" Pesanan : membuat
+User "1" -- "N" PembelianStok : mencatat
+Menu "1" -- "N" DetailResep : memiliki resep
+BahanBaku "1" -- "N" DetailResep : menjadi bahan resep
+Pesanan "1" -- "N" DetailPesanan : memiliki rincian
+Menu "1" -- "N" DetailPesanan : dicantumkan dalam
+DetailPesanan "1" -- "N" DetailBahanPesanan : mencatat penggunaan
+BahanBaku "1" -- "N" DetailBahanPesanan : digunakan pada pesanan
+BahanBaku "1" -- "N" PembelianStok : menerima stok
+
+PesananService ..> Pesanan : mengelola transaksi dan status
+SupplierHargaService ..> BahanBaku : memperbarui harga
+
+note bottom of DetailResep
+  Menu dan BahanBaku berelasi banyak-ke-banyak
+  melalui DetailResep dengan takaran per porsi.
+end note
+
+note bottom of DetailPesanan
+  Nama menu dan harga disimpan sebagai snapshot
+  agar transaksi lama tidak berubah.
+end note
+@enduml

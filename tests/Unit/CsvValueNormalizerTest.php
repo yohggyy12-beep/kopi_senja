@@ -1,61 +1,67 @@
 <?php
-<<<<<<< HEAD
+
 namespace Tests\Unit;
+
 use App\Support\Import\CsvValueNormalizer;
+use InvalidArgumentException;
 use Tests\TestCase;
-class CsvValueNormalizerTest extends TestCase
-{
-
-=======
-
-namespace Tests\Unit;
-
-use App\Support\Import\CsvValueNormalizer;
-use PHPUnit\Framework\TestCase;
 
 class CsvValueNormalizerTest extends TestCase
 {
-    public function test_normalize_name(): void
+    public function test_normalize_name_removes_extra_spaces_and_lowercases(): void
     {
-        $this->assertEquals(
+        $this->assertSame(
             'biji kopi arabika',
             CsvValueNormalizer::normalizeName('  Biji  Kopi Arabika  ')
         );
     }
 
-    public function test_to_base_unit(): void
+    public function test_to_base_unit_converts_kg_and_liter_and_keeps_base_units(): void
     {
         $kg = CsvValueNormalizer::toBaseUnit(5, 'kg');
-        $this->assertEquals(5000.0, $kg['value']);
-        $this->assertEquals('g', $kg['unit']);
-        $this->assertEquals(1000.0, $kg['factor']);
+        $this->assertSame('g', $kg['base_unit']);
+        $this->assertSame(5000.0, $kg['quantity']);
+        $this->assertSame(1000, $kg['factor']);
 
-        $liter = CsvValueNormalizer::toBaseUnit(2, 'liter');
-        $this->assertEquals(2000.0, $liter['value']);
-        $this->assertEquals('ml', $liter['unit']);
+        $liter = CsvValueNormalizer::toBaseUnit(1.5, 'liter');
+        $this->assertSame('ml', $liter['base_unit']);
+        $this->assertSame(1500.0, $liter['quantity']);
 
-        $pcs = CsvValueNormalizer::toBaseUnit(10, 'pcs');
-        $this->assertEquals(10.0, $pcs['value']);
-        $this->assertEquals('pcs', $pcs['unit']);
+        $gram = CsvValueNormalizer::toBaseUnit(25, 'g');
+        $this->assertSame('g', $gram['base_unit']);
+        $this->assertSame(25.0, $gram['quantity']);
+
+        $ml = CsvValueNormalizer::toBaseUnit(250, 'ml');
+        $this->assertSame('ml', $ml['base_unit']);
+        $this->assertSame(250.0, $ml['quantity']);
+
+        $pcs = CsvValueNormalizer::toBaseUnit(3, 'pcs');
+        $this->assertSame('pcs', $pcs['base_unit']);
+        $this->assertSame(3.0, $pcs['quantity']);
     }
 
-    public function test_price_per_base_unit(): void
+    public function test_price_per_base_unit_uses_conversion_factor(): void
     {
-        $price = CsvValueNormalizer::pricePerBaseUnit(180000, 1000);
-        $this->assertEquals(180.0, $price);
-
-        $pricePcs = CsvValueNormalizer::pricePerBaseUnit(500, 1);
-        $this->assertEquals(500.0, $pricePcs);
+        $this->assertSame(
+            180.0,
+            CsvValueNormalizer::pricePerBaseUnit(180000, 1000)
+        );
     }
 
-    public function test_resolve_alias(): void
+    public function test_resolve_alias_maps_known_variation(): void
     {
         $aliases = ['biji kopi arabica' => 'biji kopi arabika'];
-        $resolved = CsvValueNormalizer::resolveAlias('Biji kopi Arabica', $aliases);
-        $this->assertEquals('biji kopi arabika', $resolved);
 
-        $unaliased = CsvValueNormalizer::resolveAlias('Susu UHT', $aliases);
-        $this->assertEquals('susu uht', $unaliased);
+        $this->assertSame(
+            'biji kopi arabika',
+            CsvValueNormalizer::resolveAlias('Biji kopi Arabica', $aliases)
+        );
     }
->>>>>>> fa7bc80f4ea61204ec4726db2b17aae0029e23a2
+
+    public function test_unknown_unit_is_rejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        CsvValueNormalizer::toBaseUnit(1, 'box');
+    }
 }

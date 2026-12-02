@@ -1,0 +1,121 @@
+@startuml
+title ERD - Sistem Informasi Kedai Kopi Senja
+left to right direction
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName Arial
+skinparam entity {
+  BackgroundColor #F8FAFC
+  BorderColor #64748B
+  FontColor #1E293B
+}
+
+entity "users" as users {
+  * id : BIGINT <<PK>>
+  --
+  nama : VARCHAR(255)
+  nama_pengguna : VARCHAR(255) [NULL, UNIQUE]
+  nomor_telepon : VARCHAR(20) [NULL, UNIQUE]
+  email : VARCHAR(255) [NULL, UNIQUE]
+  kata_sandi : VARCHAR(255)
+  peran : ENUM(manager, kasir, pelanggan)
+  wajib_ganti_kata_sandi : BOOLEAN
+  remember_token : VARCHAR(100) [NULL]
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+entity "menus" as menus {
+  * id : BIGINT <<PK>>
+  --
+  nama : VARCHAR(255)
+  kategori : VARCHAR(255) [NULL]
+  harga_jual : DECIMAL(14,2)
+  status_aktif : BOOLEAN
+  resep_lengkap : BOOLEAN
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+entity "bahan_baku" as bahan_baku {
+  * id : BIGINT <<PK>>
+  --
+  nama : VARCHAR(255)
+  nama_normalisasi : VARCHAR(255) <<UNIQUE>>
+  kode_pemasok : VARCHAR(255) [NULL, UNIQUE]
+  satuan_dasar : ENUM(g, ml, pcs)
+  jumlah_stok : DECIMAL(14,3)
+  stok_minimum : DECIMAL(14,3)
+  harga_per_satuan_dasar : DECIMAL(14,4) [NULL]
+  tanggal_pembaruan_harga_pemasok : DATE [NULL]
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+entity "pesanan" as pesanan {
+  * id : BIGINT <<PK>>
+  --
+  nomor_pesanan : VARCHAR(255) <<UNIQUE>>
+  dibuat_oleh_pengguna_id : BIGINT <<FK>>
+  nomor_meja : TINYINT UNSIGNED [NULL]
+  metode_pembayaran : ENUM(tunai, qris)
+  status : ENUM(baru, diproses, selesai, dibatalkan)
+  subtotal : DECIMAL(14,2)
+  biaya_layanan : DECIMAL(14,2)
+  jumlah_pajak : DECIMAL(14,2)
+  total_harga : DECIMAL(14,2)
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+entity "detail_resep" as detail_resep {
+  * id : BIGINT <<PK>>
+  --
+  menu_id : BIGINT <<FK>>
+  bahan_baku_id : BIGINT <<FK>>
+  jumlah_per_porsi : DECIMAL(12,3) UNSIGNED
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+  --
+  UNIQUE(menu_id, bahan_baku_id)
+}
+entity "pembelian_stok" as pembelian_stok {
+  * id : BIGINT <<PK>>
+  --
+  bahan_baku_id : BIGINT <<FK>>
+  dicatat_oleh_pengguna_id : BIGINT <<FK>>
+  jumlah : DECIMAL(14,3)
+  tanggal_pembelian : DATE
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+entity "detail_pesanan" as detail_pesanan {
+  * id : BIGINT <<PK>>
+  --
+  pesanan_id : BIGINT <<FK>>
+  menu_id : BIGINT <<FK>>
+  nama_menu_saat_pemesanan : VARCHAR(255)
+  jumlah : INT UNSIGNED
+  harga_satuan_saat_pemesanan : DECIMAL(14,2)
+  subtotal : DECIMAL(14,2)
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+entity "detail_bahan_pesanan" as detail_bahan_pesanan {
+  * id : BIGINT <<PK>>
+  --
+  detail_pesanan_id : BIGINT <<FK>>
+  bahan_baku_id : BIGINT <<FK>>
+  jumlah_digunakan : DECIMAL(14,3)
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+  --
+  UNIQUE(detail_pesanan_id, bahan_baku_id)
+}
+users "1" -- "N" pesanan : membuat
+users "1" -- "N" pembelian_stok : mencatat
+menus "1" -- "N" detail_resep : memiliki resep
+bahan_baku "1" -- "N" detail_resep : dipakai dalam resep
+pesanan "1" -- "N" detail_pesanan : memiliki rincian
+menus "1" -- "N" detail_pesanan : dipesan
+bahan_baku "1" -- "N" pembelian_stok : menerima stok
+detail_pesanan "1" -- "N" detail_bahan_pesanan : mencatat pemakaian
+bahan_baku "1" -- "N" detail_bahan_pesanan : digunakan
+@enduml
